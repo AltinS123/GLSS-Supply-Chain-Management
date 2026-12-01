@@ -1,0 +1,42 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credentials and secrets
+.streamlit/secrets.toml
+.env
+.env.*
+*.pem
+*.key
+
+# Private account administration
+create_admin.py
+create_management.py
+reset_password.py
+
+# IDE settings
+.vscode/
+.idea/
+
+# Database backups
+*.backup
+*.dump
+*.bak
+
+# Power BI - pending publication review
+*.pbix
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db
+# Local database restoration tests
+test_restore_etl.py
+test_restore_users.py
+test_restore_app.py
+# Windows installers and executables
+*.exe
+*.msi
