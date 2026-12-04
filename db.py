@@ -19,7 +19,24 @@ def get_engine():
         database=db["database"]
     )
 
-    return create_engine(url, pool_pre_ping=True)
+    # Local PostgreSQL keeps its existing connection settings.
+    # Remote databases must use verified TLS.
+    host = str(db["host"]).strip().lower()
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return create_engine(url, pool_pre_ping=True)
+
+    import certifi
+
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        connect_args={
+            "sslmode": "verify-full",
+            "sslrootcert": certifi.where(),
+            "channel_binding": "require",
+            "connect_timeout": 30,
+        },
+    )
 
 
 # Load suppliers

@@ -1,3 +1,4 @@
+import logging
 import streamlit as st
 import pandas as pd
 from datetime import date, timedelta
@@ -27,12 +28,21 @@ from db import (
 from auth import require_login, logout
 
 st.set_page_config(page_title="GLSS Supply Chain Management", page_icon="📦", layout="wide")
-identity = require_login(get_engine())
+try:
+    identity = require_login(get_engine())
+except Exception as error:
+    logging.getLogger("glss").error("Authentication unavailable: %s", type(error).__name__)
+    st.error("Sign-in is temporarily unavailable. Please try again later.")
+    st.stop()
 role = identity["role"]
 st.title("📦 GLSS Supply Chain Management System")
 st.sidebar.success(f"Signed in: {identity['username']} ({role})")
 if st.sidebar.button("Log out"):
-    logout(get_engine())
+    try:
+        logout(get_engine())
+    except Exception as error:
+        logging.getLogger("glss").error("Logout failed: %s", type(error).__name__)
+        st.session_state.clear()
     st.rerun()
 
 ADMIN_MODULES = [
@@ -278,12 +288,16 @@ if module == "Dashboard":
 
     except Exception as error:
         st.error("Could not load Executive Dashboard from the Data Warehouse. Check ETL refresh and SQL views.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 elif module == "Master Data":
     from master_data import render_master_data
-    render_master_data(role)
+    try:
+        render_master_data(role)
+    except Exception as error:
+        logging.getLogger("glss").error("Master Data unavailable: %s", type(error).__name__)
+        st.error("Could not load Master Data. Please try again later.")
 
 elif module == "Purchase Orders" and role == "Management":
     st.subheader("Purchase Orders — Read-only")
@@ -299,7 +313,7 @@ elif module == "Purchase Orders" and role == "Management":
             st.dataframe(po_data, width="stretch", hide_index=True)
     except Exception as error:
         st.error("Could not load Purchase Orders.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 elif module == "Purchase Orders":
     st.subheader("Purchase Order Management")
@@ -439,7 +453,7 @@ elif module == "Purchase Orders":
                 )
             except Exception as save_error:
                 st.error("Failed to save Purchase Order.")
-                st.exception(save_error)
+                logging.getLogger("glss").error("GLSS operation failed: %s", type(save_error).__name__)
             else:
                 st.session_state.po_save_confirmation = (
                     f"Purchase Order {new_po_number} created successfully "
@@ -454,7 +468,7 @@ elif module == "Purchase Orders":
 
     except Exception as error:
         st.error("Could not load Purchase Orders.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 elif module == "Goods Receipts (101)":
     st.subheader("Receive Materials Against Purchase Orders")
@@ -532,8 +546,8 @@ elif module == "Goods Receipts (101)":
                         received_quantity=receipt_qty,
                     )
                 except Exception as save_error:
-                    st.error("Failed to post Goods Receipt. No changes should be committed if the transaction failed.")
-                    st.exception(save_error)
+                    st.error("Failed to confirm Goods Receipt. Check the transaction history before retrying.")
+                    logging.getLogger("glss").error("GLSS operation failed: %s", type(save_error).__name__)
                 else:
                     st.session_state.gr_save_confirmation = (
                         f"Goods Receipt {gr_id} posted successfully. "
@@ -545,7 +559,7 @@ elif module == "Goods Receipts (101)":
 
     except Exception as error:
         st.error("Could not load outstanding Purchase Order items.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
     # Goods Receipt History
     st.divider()
@@ -582,7 +596,7 @@ elif module == "Goods Receipts (101)":
 
     except Exception as error:
         st.error("Could not load Goods Receipt History.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 
@@ -693,7 +707,7 @@ elif module == "Goods Issues (201)":
 
                 except Exception as save_error:
                     st.error("Failed to post Goods Issue.")
-                    st.exception(save_error)
+                    logging.getLogger("glss").error("GLSS operation failed: %s", type(save_error).__name__)
 
                 else:
                     st.session_state.gi_confirmation = (
@@ -711,7 +725,7 @@ elif module == "Goods Issues (201)":
 
     except Exception as error:
         st.error("Could not load Goods Issues.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
     # ========================================================
@@ -753,7 +767,7 @@ elif module == "Goods Issues (201)":
 
     except Exception as error:
         st.error("Could not load Goods Issue History.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 elif module == "Stock Transfers (311)":
@@ -856,7 +870,7 @@ elif module == "Stock Transfers (311)":
 
                 except Exception as error:
                     st.error("Stock Transfer failed.")
-                    st.exception(error)
+                    logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
             if "transfer_confirmation" in st.session_state:
                 st.success(
@@ -867,7 +881,7 @@ elif module == "Stock Transfers (311)":
 
     except Exception as error:
         st.error("Could not load Stock Transfers.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
     st.divider()
     st.subheader("Stock Transfer History")
@@ -890,7 +904,7 @@ elif module == "Stock Transfers (311)":
 
     except Exception as error:
         st.error("Could not load Transfer History.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 
@@ -988,7 +1002,7 @@ elif module == "Inventory Overview":
 
     except Exception as error:
         st.error("Could not load Inventory Overview.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 
@@ -1090,12 +1104,12 @@ elif module == "Transaction History":
 
     except Exception as error:
         st.error("Could not load Transaction History.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 
 
 elif module == "Reports & Analytics":
     st.subheader("Data Warehouse Reports & Analytics")
-    st.caption("Reports use the latest completed ETL refresh. Run python etl_pipeline.py after new operational transactions.")
+    st.caption("Reports use the latest completed ETL refresh. New operational transactions appear after an authorized ETL refresh.")
 
     def load_dw_report(view_name):
         # Fixed allowlist: never interpolate user-supplied SQL identifiers.
@@ -1141,7 +1155,7 @@ elif module == "Reports & Analytics":
                     key=f"xlsx_{report_name}",
                 )
             except ImportError:
-                st.caption("Excel export requires openpyxl: pip install openpyxl")
+                st.caption("Excel export is temporarily unavailable. CSV export remains available.")
 
     report_type = st.radio(
         "Select report",
@@ -1775,5 +1789,5 @@ elif module == "Reports & Analytics":
 
     except Exception as error:
         st.error("Could not load the Data Warehouse report. Check that the ETL and reporting views are available.")
-        st.exception(error)
+        logging.getLogger("glss").error("GLSS operation failed: %s", type(error).__name__)
 

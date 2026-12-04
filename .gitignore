@@ -40,3 +40,17 @@ test_restore_app.py
 # Windows installers and executables
 *.exe
 *.msi
+# Private cloud configuration
+env.txt
+
+# Private cloud administration
+initialize_cloud_users.py
+run_cloud_etl.py
+set_cloud_role_password.py
+
+# Cloud testing scripts
+test_cloud_connection.py
+
+# Duplicate downloaded Python files
+db (1).py
+initialize_cloud_users (1).py
