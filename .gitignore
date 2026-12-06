@@ -54,3 +54,7 @@ test_cloud_connection.py
 # Duplicate downloaded Python files
 db (1).py
 initialize_cloud_users (1).py
+# Private cloud password administration
+reset_cloud_password.py
+# Private Power BI database administration
+set_cloud_bi_password.py

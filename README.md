@@ -2,45 +2,54 @@
 
 **End-to-end Supply Chain Management & Data Warehouse System**
 
-GLSS is a fictional portfolio project that integrates ERP-inspired procurement and warehouse operations with relational database design, Python data engineering, interactive reporting and business intelligence.
+GLSS is a fictional portfolio project integrating ERP-inspired procurement and warehouse operations, relational database design, Python data engineering, cloud deployment and business intelligence.
+
+**[Live Streamlit application](https://glss-supply-chain.streamlit.app)** · [Source repository](https://github.com/AltinS123/GLSS-Supply-Chain-Management)
+
+The hosted application requires an authorized account. No public login credentials are distributed in this repository.
 
 ## Business objectives
 
-- Manage suppliers, materials and warehouses in a centralized system.
-- Track purchase orders, partial deliveries and outstanding commitments.
-- Record inventory receipts, issues and inter-warehouse transfers.
-- Monitor inventory valuation, consumption and supplier performance.
-- Transform operational transactions into analytical datasets for management reporting.
+- Centralize material, supplier and warehouse master data.
+- Manage multi-line purchase orders, partial deliveries and outstanding commitments.
+- Record goods receipts, goods issues and inter-warehouse transfers.
+- Monitor stock valuation, consumption and supplier performance.
+- Transform operational transactions into dimensional datasets for management reporting.
 
 ## Technology stack
 
 | Layer | Technology |
 |---|---|
-| Operational application | Python, Streamlit |
-| Database | PostgreSQL 18 |
-| Database connectivity | SQLAlchemy, psycopg |
+| Operational application | Python 3.14, Streamlit |
+| Database | PostgreSQL 18, Neon |
+| Connectivity | SQLAlchemy, psycopg, TLS |
 | Data engineering | Python, SQL, pandas |
-| Report exports | CSV, Excel (openpyxl) |
-| Authentication | Argon2, role-based application authorization |
-| Business intelligence | Power BI, Streamlit analytics |
+| Reporting | Power BI Desktop, Streamlit, Altair |
+| Exports | CSV, Excel (openpyxl) |
+| Authentication | Argon2, application role-based authorization |
+| Hosting | Streamlit Community Cloud |
 | Version control | Git, GitHub |
-| Planned hosting | Neon PostgreSQL, Streamlit Community Cloud |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[Admin and Management users] --> A[Streamlit application]
-    A --> R[(RAW operational schema)]
-    A --> S[(APP users, roles and audit)]
-    R --> E[Python ETL pipeline]
-    E --> T[(STAGING schema)]
-    T --> D[(Data warehouse)]
-    D --> B[Power BI]
-    D --> M[Streamlit management analytics]
+    U[Admin / Management] --> A[Streamlit Community Cloud]
+    subgraph N[Neon PostgreSQL]
+        R[raw - operational data]
+        S[staging - intermediate data]
+        D[dw - facts, dimensions and views]
+        L[app - users, roles and audit]
+    end
+    A -->|glss_app| R
+    A -->|glss_app| L
+    R -->|Python ETL| S
+    S --> D
+    D -->|Analytical queries| A
+    D -->|glss_bi - read-only import| B[Power BI Desktop]
 ```
 
-Operational screens read current operational data. Analytical reports use the last successful ETL refresh.
+Operational screens read current operational data. Analytical reports use the last successful ETL refresh. ETL is manually triggered using an authorized database account; Power BI imports the refreshed warehouse data. The local and cloud databases are independent environments, not automatically synchronized.
 
 ## Application modules
 
@@ -56,18 +65,18 @@ Operational screens read current operational data. Analytical reports use the la
 | Transaction History | View | View |
 | Reports & Analytics | View and export | View and export |
 
-Movement codes are inspired by ERP inventory workflows; this project is not an SAP integration.
+Movement codes are inspired by ERP inventory workflows. GLSS is not an SAP integration.
 
 ## Database design
 
-The PostgreSQL database contains four schemas, 24 tables and 14 reporting views.
+Four schemas, 24 tables and 14 analytical views:
 
-| Schema | Purpose |
-|---|---|
-| `raw` | Operational master data, purchase orders, receipts and stock movements |
-| `staging` | Intermediate ETL datasets |
-| `dw` | Dimensional model and analytical views |
-| `app` | Users, roles, role assignments and audit logs |
+| Schema | Tables | Purpose |
+|---|---:|---|
+| raw | 7 | Operational master data, purchase orders, receipts and stock ledger |
+| staging | 6 | Intermediate ETL datasets |
+| dw | 7 | Dimensional model and analytical views |
+| app | 4 | Users, roles, role assignments and audit logs |
 
 ### Dimensional model
 
@@ -80,41 +89,50 @@ The model uses surrogate dimension keys and a shared calendar dimension. Purchas
 ## Operational workflows
 
 - Multi-line purchase orders with material and warehouse assignments.
-- Full and partial goods receipts, with automatic purchase order status updates.
+- Full and partial goods receipts with automatic purchase order status updates through a database trigger.
 - Goods issues with available-stock validation.
 - Stock transfers recorded as paired outbound and inbound ledger entries.
 - Transactional posting and audit logging for operational writes.
+- Master data creation and editing with validation and duplicate checks.
 
 ## ETL and analytics
 
-`etl_pipeline.py` transforms operational data through staging into the dimensional warehouse. The pipeline performs reconciliation checks on record counts, financial values and key relationships. Refresh is currently manual.
+`etl_pipeline.py` transforms operational data through staging into the dimensional warehouse. The pipeline performs reconciliation checks on record counts, financial values and key relationships. Refresh operations run in a database transaction.
 
-Reporting includes open and all purchase orders, stock on hand, goods receipts, goods issues, stock transfers, complete movement history, supplier performance and advanced inventory analytics. CSV and Excel exports are supported, with Excel generation powered by `openpyxl`. The Stock on Hand Excel export was successfully tested against the restored database, with all nine inventory records matching the validated sample dataset.
+Reporting includes open and all purchase orders, stock on hand, goods receipts, goods issues, stock transfers, movement history, supplier performance and advanced inventory analytics. CSV and Excel exports are supported. Stock on Hand Excel export was tested against the restored sample database.
 
-Power BI uses the dimensional warehouse for procurement and inventory analysis. The local PBIX file is excluded from publication pending review.
+### Power BI
 
-## Validated sample dataset
+The Power BI Desktop report uses seven dimensional warehouse tables and three report pages:
 
-The following figures represent the restored fictional demonstration dataset, not live business results.
+- **Home:** purchase order and receipt values, supplier analysis.
+- **Procurement:** order counts, open orders, supplier comparisons and open order lines.
+- **Inventory:** stock ledger, warehouse activity and movement counts.
 
-| Metric | Validated result |
-|---|---:|
-| Materials | 21 |
-| Suppliers | 11 |
-| Warehouses | 6 |
-| Purchase orders | 7 |
-| Purchase order lines | 10 |
-| Goods receipts | 11 |
-| Goods issues | 6 |
-| Stock transfers | 3 |
-| Stock movement ledger entries | 23 |
-| Ordered value | $7,140.00 |
-| Received value at PO prices | $7,125.00 |
-| Outstanding PO value | $15.00 |
-| Inventory value at standard prices | $6,339.50 |
-| Estimated consumption value | $785.50 |
+Cloud connectivity was validated on 5 December 2026 using a dedicated read-only database role. The original local PBIX was preserved. PBIX files remain excluded from the public repository. Power BI Service publication and scheduled refresh are not configured.
 
-The database exports were restored into a separate local PostgreSQL database. ETL reconciliation, dashboard loading and authentication were tested against that restored environment.
+## Validated demonstration data
+
+The public SQL exports reproduce the original sample dataset. The cloud environment contains additional demonstration transactions and master data. These are fictional figures, not live business results.
+
+| Metric | Restored sample | Cloud snapshot (5 Dec 2026) |
+|---|---:|---:|
+| Materials | 21 | 22 |
+| Suppliers | 11 | 12 |
+| Warehouses | 6 | 7 |
+| Purchase orders | 7 | 9 |
+| Purchase order lines | 10 | 13 |
+| Goods receipts | 11 | 12 |
+| Goods issues | 6 | 7 |
+| Stock transfers | 3 | 4 |
+| Stock movement ledger entries | 23 | 27 |
+| Ordered value | $7,140.00 | $7,450.00 |
+| Received value at PO prices | $7,125.00 | $7,128.00 |
+| Outstanding PO value | $15.00 | $322.00 |
+| Inventory value at standard prices | $6,339.50 | $6,339.50 |
+| Estimated consumption value | $785.50 | $820.50 |
+
+The original exports were restored into a separate local PostgreSQL database. ETL reconciliation, dashboard loading and authentication were tested there. Cloud ETL and key Power BI indicators were subsequently reconciled against Neon. A static inventory footer in Power BI remains to be updated.
 
 ## Repository structure
 
@@ -122,7 +140,8 @@ The database exports were restored into a separate local PostgreSQL database. ET
 GLSS-Supply-Chain-Management/
 ├── .gitignore
 ├── .streamlit/
-│   └── .gitignore
+│   ├── .gitignore
+│   └── config.toml
 ├── Database/
 │   ├── GLSS_Database_Schema.sql
 │   ├── GLSS_Date_Data.sql
@@ -141,18 +160,17 @@ GLSS-Supply-Chain-Management/
 
 ### 1. Install dependencies
 
-Use Python 3.12 and PostgreSQL 18 with the `psql` client. From the repository root, on Windows PowerShell:
+Use Python 3.14 and PostgreSQL 18 with the psql client. From the repository root in Windows PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 ```
-
-All required packages, including openpyxl, are included in `requirements.txt`. Local dependency validation passed with `pip check`.
 
 ### 2. Restore the database
 
-Create a new, empty PostgreSQL database named `supply_chain_dw`. Run these commands from the repository root using a PostgreSQL account authorized to create the schema objects:
+Create a new, empty PostgreSQL database named `supply_chain_dw`. Run the following with an account authorized to create the schema objects:
 
 ```powershell
 psql -U postgres -d supply_chain_dw -v ON_ERROR_STOP=1 -f Database/GLSS_Database_Schema.sql
@@ -160,11 +178,11 @@ psql -U postgres -d supply_chain_dw -v ON_ERROR_STOP=1 -f Database/GLSS_Date_Dat
 psql -U postgres -d supply_chain_dw -v ON_ERROR_STOP=1 -f Database/GLSS_Sample_Data.sql
 ```
 
-The exports use PostgreSQL client commands and COPY data; use a compatible `psql` client rather than pasting them into a generic SQL editor. Stop if any import fails. Do not restore over an existing operational database.
+Use a compatible psql client because the exports contain COPY data and PostgreSQL client commands. Stop if an import fails. Do not restore over an existing operational database.
 
 ### 3. Configure private credentials
 
-Create `.streamlit/secrets.toml` locally with your own database connection details:
+Create `.streamlit/secrets.toml` locally with your own connection details:
 
 ```toml
 [postgres]
@@ -175,28 +193,19 @@ port = 5432
 database = "supply_chain_dw"
 ```
 
-Never commit this file. Use a dedicated, appropriately permissioned database account for hosted deployment.
+Never commit this file. Use appropriately restricted accounts and verified TLS for hosted deployment. The public exports do not provision cloud database roles or their passwords.
 
 ### 4. Initialize application accounts
 
 The public SQL exports deliberately exclude user accounts and password hashes.
 
-Use the interactive account initialization script:
-
 ```powershell
 .\.venv\Scripts\python.exe initialize_users.py --database supply_chain_dw
 ```
 
-Confirm the target database and select the required role:
+Confirm the target database, select role 1 (Admin) or 2 (Management), and enter a unique username, email, full name and password of at least 12 characters. The script creates application roles as needed, hashes passwords with Argon2 and assigns the selected role. Existing accounts are not overwritten by design.
 
-- 1 — Admin: administrative and operational access.
-- 2 — Management: read-only access to authorized modules.
-
-Enter a unique username, email address, full name and password containing at least 12 characters. The script creates the required application roles, hashes passwords using Argon2 and assigns the selected role. Existing accounts are not overwritten by design.
-
-Run the script again to provision another account. The database connection must have sufficient permissions to create application accounts and role assignments.
-
-Admin account creation, role assignment and successful application login were independently verified against a restored PostgreSQL database. Management account creation through this script and duplicate-account rejection have not yet been independently tested.
+Run again to provision another account. The database connection must have sufficient account-provisioning permissions. Admin creation and login were tested against the restored database; Management creation through this public script and duplicate rejection have not been independently tested.
 
 ### 5. Refresh the warehouse and launch
 
@@ -205,37 +214,42 @@ Admin account creation, role assignment and successful application login were in
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit and sign in using your provisioned account. Run the ETL again after operational changes to refresh analytical reports.
+Run ETL with an account authorized to write staging and warehouse tables. Open the local URL printed by Streamlit and sign in. Run ETL again after operational changes, then refresh Power BI if applicable.
 
-## Security and limitations
+## Cloud security and limitations
 
-- Authentication is designed for a portfolio demonstration, not a production identity service.
-- Passwords are verified using Argon2 hashes; operational write functions enforce administrator authorization.
+| Database role | Responsibility |
+|---|---|
+| Database owner | Administration and ETL |
+| `glss_app` | Restricted operational, authentication and analytical access |
+| `glss_bi` | Read-only access to existing DW tables and views |
+
+- Hosted Streamlit connectivity uses verified TLS. Admin and Management logins were tested on the deployed application.
+- The BI role was tested through an encrypted PostgreSQL connection, with DW reads allowed and direct RAW access denied. Schema, table and view privileges were checked.
+- Application passwords use Argon2. Operational write functions enforce Admin authorization. The shared application database role is not a separate database identity for each end user.
 - Sessions expire after 30 minutes of inactivity. Login throttling is session-based, not a global brute-force defense.
-- Credentials, private backups, private account administration scripts and test scripts are excluded from version control.
-- Public deployment requires restricted database permissions, encrypted connectivity and sanitized error messages. Cloud dependency compatibility remains to be verified.
-- Inventory valuation uses standard prices. The low-stock threshold of 10 units is illustrative, not a material-specific reorder policy.
-- Quantities should not be aggregated across incompatible units of measure. Some existing aggregate quantity displays require refinement.
-- ETL upserts do not implement full source-deletion synchronization.
-- Restoration and static source checks are not comprehensive security, concurrency or operational regression tests.
+- Credentials, private backups, private administration scripts and PBIX files are excluded from version control.
+- Inventory valuation uses standard prices. The low-stock threshold of 10 units is illustrative, not a material-specific reorder policy. Quantities with incompatible units should not be aggregated.
+- ETL upserts do not implement full source-deletion synchronization. Future warehouse objects may require additional grants.
+- This is a portfolio demonstration, not a production identity service or a comprehensively security-tested ERP system.
 
-## Deployment roadmap
+## Project roadmap
 
-- [x] Local database, operational application and analytical warehouse
-- [x] Independent local database restoration and reconciliation
-- [x] Local Git initialization and private-file exclusions
-- [x] Reproducible account provisioning documentation
-- [x] Interactive account initialization and Admin login validation
-- [x] Local Python dependency installation and compatibility validation
+- [x] Operational database, application and dimensional warehouse
+- [x] Independent local restoration and reconciliation
+- [x] Account provisioning and Admin login validation
 - [x] Stock on Hand Excel export validation
-- [ ] Final repository review and GitHub publication
-- [ ] Neon PostgreSQL migration and validation
-- [ ] Streamlit Community Cloud deployment and read-only demonstration access
-- [ ] Power BI publication review and cloud connectivity validation
+- [x] GitHub publication
+- [x] Neon PostgreSQL migration and ETL validation
+- [x] Streamlit Community Cloud deployment and role-based login validation
+- [x] Power BI Desktop cloud connectivity and key KPI reconciliation
+- [ ] Dynamic inventory footer and report formatting refinements
+- [ ] Optional scheduled ETL and Power BI refresh / Service publication
+- [ ] Detailed technical and business logic documentation
 - [ ] Portfolio presentation and LinkedIn announcement
 
 ## Author
 
 Altin Salihi — portfolio project combining supply chain operations, ERP-inspired workflows, SQL, Python, data engineering and business intelligence.
 
-All demonstration data is intended to be fictional. No affiliation with SAP or other technology providers is implied.
+All demonstration data is intended to be fictional. No affiliation with SAP or other ERP vendors is implied.
